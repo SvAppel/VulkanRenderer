@@ -18,6 +18,7 @@ add_executable(VulkanRenderer
 	src/backend/glfw_backend.cpp
 	src/backend/file.cpp
 	src/backend/vma_usage.cpp
+	src/backend/tol_usage.cpp
 	src/controller/app.cpp
 	src/logging/logger.cpp
 	src/renderer/renderer.cpp
@@ -43,6 +44,7 @@ target_include_directories(VulkanRenderer
 	dependencies/vma
 	dependencies/shaderc
 	dependencies/stb_image
+	dependencies/tiny_obj_loader
 	${SHADERC_INCLUDE_DIR}
 )
 

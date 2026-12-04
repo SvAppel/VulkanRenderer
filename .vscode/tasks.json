@@ -1,0 +1,18 @@
+{
+    "tasks": [
+        {
+            "label": "CMake Build",
+            "type": "shell",
+            "command": "cmake -B build && cmake --build build",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$msCompile"
+            ],
+            "detail": "Build VulkanRenderer via CMake"
+        }
+    ],
+    "version": "2.0.0"
+}

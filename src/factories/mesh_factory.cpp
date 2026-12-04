@@ -3,6 +3,8 @@
 #include "../logging/logger.h"
 #include "../renderer/buffer.h"
 #include <iostream>
+#include <stdexcept>
+#include <tiny_obj_loader.h>
 #include <utility>
 
 // Mesh::Mesh(vk::raii::Buffer buffer, vk::DeviceSize offset): offset(offset)
@@ -10,24 +12,55 @@
 //     this->buffer = std::move(buffer);
 // }
 
-Mesh build_mesh(vk::raii::PhysicalDevice& physicalDevice, vk::raii::Device& logicalDevice, vk::raii::CommandPool& commandPool, vk::raii::Queue& queue)
+Mesh build_mesh(vk::raii::PhysicalDevice& physicalDevice, vk::raii::Device& logicalDevice, vk::raii::CommandPool& commandPool, vk::raii::Queue& queue, const char* filename)
 {
-    const std::vector<Vertex> vertices = {
-        {{-0.5f, -0.5f, 0.0f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f}},
-        {{0.5f, -0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}},
-        {{0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}},
-        {{-0.5f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
+    Logger* logger = Logger::get_logger();
 
-        {{-0.5f, -0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}, {1.0f, 0.0f}},
-        {{0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f}},
-        {{0.5f, 0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}},
-        {{-0.5f, 0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-    };
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    std::unordered_map<Vertex, uint32_t> uniqueVertices{};
 
-    const std::vector<uint32_t> indices = {
-        0, 1, 2, 2, 3, 0,
-        4, 5, 6, 6, 7, 4
-    };
+    tinyobj::attrib_t attrib;
+    std::vector<tinyobj::shape_t> shapes;
+    std::vector<tinyobj::material_t> materials;
+    std::string warn, err;
+
+    logger->print("Loading model \"" + std::string(filename) + "\"");
+
+    if(!tinyobj::LoadObj(&attrib, &shapes, &materials, &warn, &err, filename))
+    {
+        std::string message = "Failed to load model \"" + std::string(filename) + "\": " + warn + err;
+        logger->print_error(message);
+        throw std::runtime_error(message);
+    }
+
+    for(const tinyobj::shape_t& shape: shapes)
+    {
+        for(const tinyobj::index_t& index: shape.mesh.indices)
+        {
+            Vertex vertex{};
+
+            vertex.pos = {
+                attrib.vertices[3 * index.vertex_index + 0],
+                attrib.vertices[3 * index.vertex_index + 1],
+                attrib.vertices[3 * index.vertex_index + 2]
+            };
+
+            vertex.texCoord = {
+                attrib.texcoords[2 * index.texcoord_index + 0],
+                1.0f - attrib.texcoords[2 * index.texcoord_index + 1]
+            };
+
+            vertex.color = {1.0f, 1.0f, 1.0f};
+
+            auto [it, inserted] = uniqueVertices.insert({vertex, static_cast<uint32_t>(vertices.size())});
+
+            if(inserted)
+                vertices.push_back(vertex);
+
+            indices.push_back(it->second);
+        }
+    }
 
     Mesh mesh;
     mesh.vertexCount = vertices.size();
@@ -63,6 +96,10 @@ Mesh build_mesh(vk::raii::PhysicalDevice& physicalDevice, vk::raii::Device& logi
         create_buffer(physicalDevice, logicalDevice, indexBufferSize, vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst, vk::MemoryPropertyFlagBits::eDeviceLocal);
 
     copy_buffer(logicalDevice, indexStagingBuffer, mesh.indexBuffer, indexBufferSize, commandPool, queue);
+
+    std::stringstream lineBuilder;
+    lineBuilder << "Created mesh with " << vertices.size() << " vertices";
+	logger->print(lineBuilder.str());
 
     return mesh;
 }

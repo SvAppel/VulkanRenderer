@@ -67,7 +67,7 @@ Engine::Engine(GLFWwindow* window) : window(window)
 
 	commandPool = make_command_pool(logicalDevice, graphicsQueueFamilyIndex);
 
-	mesh = build_mesh(physicalDevice, logicalDevice, commandPool, graphicsQueue);
+	mesh = build_mesh(physicalDevice, logicalDevice, commandPool, graphicsQueue, MODEL_PATH.c_str());
 
 	depthAttachment.format = find_depth_format(physicalDevice);
 	depthAttachment.image = make_image(logicalDevice, swapchain.extent.width, swapchain.extent.height, depthAttachment.format, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
@@ -75,7 +75,7 @@ Engine::Engine(GLFWwindow* window) : window(window)
 	depthAttachment.imageView = make_image_view(logicalDevice, depthAttachment.image, depthAttachment.format, vk::ImageAspectFlagBits::eDepth);
 
 
-	material = std::make_unique<Texture>(physicalDevice, logicalDevice, commandPool, graphicsQueue, meshDescriptorSetLayout, meshDescriptorPool, "../textures/benrath.jpg");
+	material = std::make_unique<Texture>(physicalDevice, logicalDevice, commandPool, graphicsQueue, meshDescriptorSetLayout, meshDescriptorPool, TEXTURE_PATH.c_str());
 
 	for(uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
 	{
