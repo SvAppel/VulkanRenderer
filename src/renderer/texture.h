@@ -28,6 +28,8 @@ public:
 
     void make_descriptor_set();
 
+    void generate_mipmaps(vk::raii::CommandBuffer& commandBuffer, vk::raii::Image& image, vk::Format format, int32_t textureWidth, int32_t textureHeight, uint32_t mipLevels);
+
     int width, height, channels;
     const char* filename;
     stbi_uc* pixels;
@@ -36,6 +38,7 @@ public:
     vk::raii::PhysicalDevice& physicalDevice;
 
     //Ressources
+    uint32_t mipLevels = 0;
     vk::raii::Image image = nullptr;
     vk::raii::DeviceMemory imageMemory = nullptr;
     vk::raii::ImageView imageView = nullptr;

@@ -93,7 +93,7 @@ void Frame::record_command_buffer(uint32_t imageIndex)
             // the earliest necessary stage is eColorAttachmentOutput, when the pixel colors are actually written to the image
             //vk::PipelineStageFlagBits2::eTopOfPipe, vk::PipelineStageFlagBits2::eFragmentShader
             vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-            vk::ImageAspectFlagBits::eColor
+            vk::ImageAspectFlagBits::eColor, 1
         );
 
         transition_image_layout
@@ -103,7 +103,7 @@ void Frame::record_command_buffer(uint32_t imageIndex)
             vk::AccessFlagBits2::eDepthStencilAttachmentWrite, vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
             vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
             vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
-            vk::ImageAspectFlagBits::eDepth
+            vk::ImageAspectFlagBits::eDepth, 1
         );
 
         //Instead of creating a static pipeline we setup the pipeline dynamically via command buffer instructions
@@ -123,7 +123,7 @@ void Frame::record_command_buffer(uint32_t imageIndex)
 
             ObjectDataConstants objectData 
             {
-                .model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f))
+                .model = glm::rotate(glm::mat4(1.0f), 0.25f * time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f))
             };
             commandBuffer.pushConstants(*pipelineLayout, vk::ShaderStageFlagBits::eVertex, 0, sizeof(ObjectDataConstants), &objectData);
 
@@ -140,7 +140,7 @@ void Frame::record_command_buffer(uint32_t imageIndex)
             vk::AccessFlagBits2::eColorAttachmentWrite, vk::AccessFlagBits2::eNone,
             //vk::PipelineStageFlagBits2::eFragmentShader, vk::PipelineStageFlagBits2::eBottomOfPipe
             vk::PipelineStageFlagBits2::eColorAttachmentOutput, vk::PipelineStageFlagBits2::eBottomOfPipe,
-            vk::ImageAspectFlagBits::eColor
+            vk::ImageAspectFlagBits::eColor, 1
         );
 
     commandBuffer.end();
@@ -156,7 +156,7 @@ void Frame::update_uniform_buffer()
     UniformBufferObject ubo{};
     // The model matrix will be saved a a push constant. Since it changes often a push constant is faster than having to look it up in a descriptor set
     //ubo.model = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    ubo.view = glm::lookAt(glm::vec3(2.0f, 0.0f, 1.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    ubo.view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
     ubo.proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain.extent.width) / static_cast<float>(swapchain.extent.height), 0.1f, 10.0f);
 
     // invert y coordinates to account for OpenGL standard of GLM

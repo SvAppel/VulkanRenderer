@@ -21,12 +21,14 @@ Texture::Texture(
 {
     load();
 
-    image = make_image(logicalDevice, static_cast<uint32_t>(width), static_cast<uint32_t>(height), vk::Format::eR8G8B8A8Unorm, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled, vk::MemoryPropertyFlagBits::eDeviceLocal);
+    image = make_image(logicalDevice, static_cast<uint32_t>(width), static_cast<uint32_t>(height), mipLevels, 
+        vk::Format::eR8G8B8A8Unorm, vk::ImageTiling::eOptimal, 
+        vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled, vk::MemoryPropertyFlagBits::eDeviceLocal);
     imageMemory = make_image_memory(physicalDevice, logicalDevice, vk::MemoryPropertyFlagBits::eDeviceLocal, image);
     
     populate();
 
-    imageView = make_image_view(logicalDevice, image, vk::Format::eR8G8B8A8Unorm, vk::ImageAspectFlagBits::eColor);
+    imageView = make_image_view(logicalDevice, image, vk::Format::eR8G8B8A8Unorm, vk::ImageAspectFlagBits::eColor, mipLevels);
     
     make_sampler();
 
@@ -51,6 +53,9 @@ void Texture::load()
         logger->print_error(lineBuilder.str());
         return;
     }
+
+    // Calculate number of possible mipmaps
+    mipLevels = static_cast<uint32_t>(std::floor(std::log2(std::max(width, height)))) + 1;
 }
 
 void Texture::populate()
@@ -72,19 +77,21 @@ void Texture::populate()
         vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal,
         vk::AccessFlagBits2::eNone, vk::AccessFlagBits2::eTransferWrite,
         vk::PipelineStageFlagBits2::eHost, vk::PipelineStageFlagBits2::eTransfer,
-        vk::ImageAspectFlagBits::eColor
+        vk::ImageAspectFlagBits::eColor, mipLevels
     );
 
     copy_buffer_to_image(commandBuffer, stagingBuffer, image, width, height);
+    generate_mipmaps(commandBuffer, image, vk::Format::eR8G8B8A8Srgb, width, height, mipLevels);
 
-    transition_image_layout
-    (
-        commandBuffer, image,
-        vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
-        vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderRead,
-        vk::PipelineStageFlagBits2::eTransfer, vk::PipelineStageFlagBits2::eFragmentShader,
-        vk::ImageAspectFlagBits::eColor
-    );
+    //Commented out for mipmap creation
+    // transition_image_layout
+    // (
+    //     commandBuffer, image,
+    //     vk::ImageLayout::eTransferDstOptimal, vk::ImageLayout::eShaderReadOnlyOptimal,
+    //     vk::AccessFlagBits2::eTransferWrite, vk::AccessFlagBits2::eShaderRead,
+    //     vk::PipelineStageFlagBits2::eTransfer, vk::PipelineStageFlagBits2::eFragmentShader,
+    //     vk::ImageAspectFlagBits::eColor, mipLevels
+    // );
     end_single_time_commands(std::move(commandBuffer),queue);
 }
 
@@ -100,16 +107,16 @@ void Texture::make_sampler()
         .addressModeU = vk::SamplerAddressMode::eRepeat,
         .addressModeV = vk::SamplerAddressMode::eRepeat,
         .addressModeW = vk::SamplerAddressMode::eRepeat,
+        .mipLodBias = 0.0f,
         .anisotropyEnable = true,
         .maxAnisotropy = properties.limits.maxSamplerAnisotropy,
         .compareEnable = false,
-        .compareOp = vk::CompareOp::eAlways
+        .compareOp = vk::CompareOp::eAlways,
+        .minLod = 0.0f,
+        .maxLod = vk::LodClampNone
     };
     samplerInfo.borderColor = vk::BorderColor::eIntOpaqueBlack;
     samplerInfo.unnormalizedCoordinates = vk::False;
-    samplerInfo.mipLodBias = 0.0f;
-    samplerInfo.minLod = 0.0f;
-    samplerInfo.maxLod = 0.0f;
 
     sampler = vk::raii::Sampler(logicalDevice, samplerInfo);
 
@@ -139,4 +146,110 @@ void Texture::make_descriptor_set()
     };
 
     logicalDevice.updateDescriptorSets(descriptorWrite, {});
+}
+
+void Texture::generate_mipmaps(vk::raii::CommandBuffer &commandBuffer, vk::raii::Image &image, vk::Format format, int32_t textureWidth, int32_t textureHeight, uint32_t mipLevels)
+{
+    Logger* logger = Logger::get_logger();
+
+    vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(format);
+
+    if(!(formatProperties.linearTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
+    {
+        logger->print_error("Texture image format does not support linear blitting!");
+    }
+
+    vk::ImageSubresourceRange access
+    {
+        .aspectMask = vk::ImageAspectFlagBits::eColor,
+        .levelCount = 1,
+        .layerCount = 1
+    };
+
+    vk::ImageMemoryBarrier2 barrier
+    {
+        .srcStageMask = vk::PipelineStageFlagBits2::eTransfer,
+        .srcAccessMask = vk::AccessFlagBits2::eTransferWrite,
+        .dstStageMask = vk::PipelineStageFlagBits2::eTransfer,
+        .dstAccessMask = vk::AccessFlagBits2::eTransferRead,
+        .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+        .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image = image,
+        .subresourceRange = access
+    };
+
+    vk::DependencyInfo dependencyInfo
+    {
+        .dependencyFlags = {},
+        .imageMemoryBarrierCount = 1,
+        .pImageMemoryBarriers = &barrier
+    };
+    
+    int32_t mipWidth = textureWidth;
+    int32_t mipHeight = textureHeight;
+
+    for(uint32_t i = 1; i < mipLevels; i++)
+    {
+        barrier.subresourceRange.baseMipLevel = i - 1;
+
+        commandBuffer.pipelineBarrier2(dependencyInfo);
+
+        vk::ImageSubresourceLayers srcResource = 
+        {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .mipLevel = i - 1,
+            .layerCount = 1
+        };
+
+        vk::ImageSubresourceLayers dstResource = 
+        {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .mipLevel = i,
+            .layerCount = 1
+        };
+
+        vk::ImageBlit2 blit = 
+        {
+            .srcSubresource = srcResource,
+            .srcOffsets = std::array<vk::Offset3D, 2>({{}, {mipWidth, mipHeight, 1}}),
+            .dstSubresource = dstResource,
+            .dstOffsets = std::array<vk::Offset3D, 2>({{}, {1 < mipWidth ? mipWidth/2 : 1, 1 < mipHeight ? mipHeight/2 : 1, 1}})
+        };
+
+        vk::BlitImageInfo2 blitInfo
+        {
+            .srcImage = image,
+            .srcImageLayout = vk::ImageLayout::eTransferSrcOptimal,
+            .dstImage = image,
+            .dstImageLayout = vk::ImageLayout::eTransferDstOptimal,
+            .regionCount = 1,
+            .pRegions = &blit,
+            .filter = vk::Filter::eLinear
+        };
+        commandBuffer.blitImage2(blitInfo);
+
+        barrier.oldLayout = vk::ImageLayout::eTransferSrcOptimal;
+        barrier.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+        barrier.srcAccessMask = vk::AccessFlagBits2::eTransferRead;
+        barrier.dstAccessMask = vk::AccessFlagBits2::eShaderRead;
+        barrier.srcStageMask = vk::PipelineStageFlagBits2::eTransfer;
+        barrier.dstStageMask = vk::PipelineStageFlagBits2::eFragmentShader;
+        commandBuffer.pipelineBarrier2(dependencyInfo);
+
+        if(1 < mipWidth)
+            mipWidth /= 2;
+        if(1 < mipHeight)
+            mipHeight /= 2;
+    }
+
+    barrier.subresourceRange.baseMipLevel = mipLevels - 1;
+    barrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
+    barrier.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
+    barrier.srcAccessMask = vk::AccessFlagBits2::eTransferWrite;
+    barrier.dstAccessMask = vk::AccessFlagBits2::eShaderRead;
+    barrier.srcStageMask = vk::PipelineStageFlagBits2::eTransfer;
+    barrier.dstStageMask = vk::PipelineStageFlagBits2::eFragmentShader;
+    commandBuffer.pipelineBarrier2(dependencyInfo);
 }

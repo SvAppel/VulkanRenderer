@@ -70,9 +70,9 @@ Engine::Engine(GLFWwindow* window) : window(window)
 	mesh = build_mesh(physicalDevice, logicalDevice, commandPool, graphicsQueue, MODEL_PATH.c_str());
 
 	depthAttachment.format = find_depth_format(physicalDevice);
-	depthAttachment.image = make_image(logicalDevice, swapchain.extent.width, swapchain.extent.height, depthAttachment.format, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
+	depthAttachment.image = make_image(logicalDevice, swapchain.extent.width, swapchain.extent.height, 1, depthAttachment.format, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
 	depthAttachment.memory = make_image_memory(physicalDevice, logicalDevice, vk::MemoryPropertyFlagBits::eDeviceLocal, depthAttachment.image);
-	depthAttachment.imageView = make_image_view(logicalDevice, depthAttachment.image, depthAttachment.format, vk::ImageAspectFlagBits::eDepth);
+	depthAttachment.imageView = make_image_view(logicalDevice, depthAttachment.image, depthAttachment.format, vk::ImageAspectFlagBits::eDepth, 1);
 
 
 	material = std::make_unique<Texture>(physicalDevice, logicalDevice, commandPool, graphicsQueue, meshDescriptorSetLayout, meshDescriptorPool, TEXTURE_PATH.c_str());
@@ -296,7 +296,7 @@ void Engine::rebuild_swapchain()
 
 	// recreate depth ressources
 	depthAttachment.format = find_depth_format(physicalDevice);
-	depthAttachment.image = make_image(logicalDevice, swapchain.extent.width, swapchain.extent.height, depthAttachment.format, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
+	depthAttachment.image = make_image(logicalDevice, swapchain.extent.width, swapchain.extent.height, 1, depthAttachment.format, vk::ImageTiling::eOptimal, vk::ImageUsageFlagBits::eDepthStencilAttachment, vk::MemoryPropertyFlagBits::eDeviceLocal);
 	depthAttachment.memory = make_image_memory(physicalDevice, logicalDevice, vk::MemoryPropertyFlagBits::eDeviceLocal, depthAttachment.image);
-	depthAttachment.imageView = make_image_view(logicalDevice, depthAttachment.image, depthAttachment.format, vk::ImageAspectFlagBits::eDepth);
+	depthAttachment.imageView = make_image_view(logicalDevice, depthAttachment.image, depthAttachment.format, vk::ImageAspectFlagBits::eDepth, 1);
 }

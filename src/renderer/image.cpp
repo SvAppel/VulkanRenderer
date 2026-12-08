@@ -33,7 +33,7 @@ vk::Format find_depth_format(vk::raii::PhysicalDevice& physicalDevice)
 vk::raii::Image make_image
 (
     vk::raii::Device& logicalDevice, 
-    uint32_t width, uint32_t height,
+    uint32_t width, uint32_t height, uint32_t mipLevels,
     vk::Format format, vk::ImageTiling tiling, vk::ImageUsageFlags usage, 
     vk::MemoryPropertyFlags memoryProperties
 )
@@ -43,7 +43,7 @@ vk::raii::Image make_image
         .imageType = vk::ImageType::e2D,
         .format = format,
         .extent = {width, height, 1},
-        .mipLevels = 1,
+        .mipLevels = mipLevels,
         .arrayLayers = 1,
         .samples = vk::SampleCountFlagBits::e1,
         .tiling = tiling,
@@ -77,7 +77,7 @@ vk::raii::DeviceMemory make_image_memory
     return std::move(memory);
 }
 
-vk::raii::ImageView make_image_view(vk::raii::Device& logicalDevice, vk::Image image, vk::Format format, vk::ImageAspectFlags aspect)
+vk::raii::ImageView make_image_view(vk::raii::Device& logicalDevice, vk::Image image, vk::Format format, vk::ImageAspectFlags aspect, uint32_t mipLevels)
 {
     vk::ImageViewCreateInfo createInfo
     {
@@ -87,7 +87,7 @@ vk::raii::ImageView make_image_view(vk::raii::Device& logicalDevice, vk::Image i
         .subresourceRange = 
         {
             .aspectMask = aspect,
-            .levelCount = 1,
+            .levelCount = mipLevels,
             .layerCount = 1
         }
     };
@@ -115,13 +115,13 @@ void transition_image_layout(vk::raii::CommandBuffer& commandBuffer, vk::Image i
     vk::ImageLayout oldLayout, vk::ImageLayout newLayout,
     vk::AccessFlags2 srcAccessMask, vk::AccessFlags2 dstAccessMask,
     vk::PipelineStageFlags2 srcStage, vk::PipelineStageFlags2 dstStage,
-    vk::ImageAspectFlags aspect)
+    vk::ImageAspectFlags aspect, uint32_t mipLevels)
 {
     vk::ImageSubresourceRange access
     {
         .aspectMask = aspect,
         .baseMipLevel = 0,
-        .levelCount = 1,
+        .levelCount = mipLevels,
         .baseArrayLayer = 0,
         .layerCount = 1
     };
